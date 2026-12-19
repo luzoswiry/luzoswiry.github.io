@@ -593,7 +593,7 @@
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
     window._cloudAuthReady = false;
@@ -629,9 +629,10 @@
           window._cloudStatusText = '⚪ Baza online niepodłączona (działa zapis lokalny w przeglądarce)';
           return false;
         }
-        const app = initializeApp(cfg, 'luzoswiry-cloud');
-        window._cloudAuth = getAuth(app);
-        window._cloudDb = getFirestore(app);
+      const app = initializeApp(cfg, 'luzoswiry-cloud');
+window._cloudAuth = getAuth(app);
+window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true });
+
         window._cloudAuthReady = true;
         window._cloudStatusText = `🟢 Połączono z bazą online (Projekt: ${cfg.projectId})`;
 
