@@ -629,7 +629,7 @@
           window._cloudStatusText = '⚪ Baza online niepodłączona (działa zapis lokalny w przeglądarce)';
           return false;
         }
-        const app = initializeApp(cfg, 'luzoswiry-cloud-' + Date.now());
+        const app = initializeApp(cfg, 'luzoswiry-cloud');
         window._cloudAuth = getAuth(app);
         window._cloudDb = getFirestore(app);
         window._cloudAuthReady = true;
