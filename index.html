@@ -547,37 +547,33 @@
     </div>
   </div>
 
-  <!-- MODAL LOGOWANIA / KONFIGURACJI HASŁA ADMINISTRATORA -->
+  <!-- MODAL LOGOWANIA ADMINISTRATORA (FIREBASE AUTH EMAIL + HASŁO) -->
   <div id="admin-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-2 border-amber-300 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="text-2xl">🛡️</span>
-          <h3 id="admin-auth-title" class="font-display text-lg sm:text-xl font-extrabold text-slate-900">Autoryzacja Administratora</h3>
+          <h3 id="admin-auth-title" class="font-display text-lg sm:text-xl font-extrabold text-slate-900">Logowanie Administratora</h3>
         </div>
         <button onclick="closeAdminAuthModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">✕</button>
       </div>
       <p id="admin-auth-desc" class="text-xs text-slate-600 leading-relaxed">
-        Tylko właściciel portalu może odblokować edycję treści i Panel Admina.
+        Zaloguj się kontem administratora utworzonym w <strong>Firebase Authentication</strong> (Email + Hasło). Jedno hasło działa na wszystkich urządzeniach i w trybie Incognito.
       </p>
       <form onsubmit="submitAdminAuth(event)" class="space-y-3 text-sm">
         <div>
-          <label id="admin-auth-pass-label" class="block font-bold text-slate-700 mb-1">Hasło administratora</label>
-          <input id="admin-auth-pass" type="password" minlength="4" required placeholder="Wpisz tajne hasło admina..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <label for="admin-auth-email" class="block font-bold text-slate-700 mb-1">E-mail administratora</label>
+          <input id="admin-auth-email" type="email" required placeholder="admin@twojadomena.pl" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
         </div>
-        <div id="admin-auth-confirm-wrap" class="hidden">
-          <label class="block font-bold text-slate-700 mb-1">Powtórz hasło administratora</label>
-          <input id="admin-auth-pass-confirm" type="password" placeholder="Powtórz hasło..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <div>
+          <label id="admin-auth-pass-label" for="admin-auth-pass" class="block font-bold text-slate-700 mb-1">Hasło administratora</label>
+          <input id="admin-auth-pass" type="password" required placeholder="Wpisz hasło z Firebase..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
         </div>
-        <div id="admin-auth-hint-wrap" class="hidden">
-          <label class="block font-bold text-slate-700 mb-1">Wskazówka awaryjna (widoczna tylko dla Ciebie)</label>
-          <input id="admin-auth-hint" type="text" placeholder="Np. Moje pierwsze słowo po portugalsku" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-        </div>
-        <div id="admin-auth-hint-display" class="hidden text-xs font-semibold text-amber-900 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200"></div>
+        <div id="admin-auth-error" class="hidden text-xs font-semibold text-rose-800 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200"></div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeAdminAuthModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Anuluj</button>
           <button type="submit" id="admin-auth-submit-btn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-xs">
-            🔓 Odblokuj Tryb Admina
+            🔓 Zaloguj się do Panelu Admina
           </button>
         </div>
       </form>
@@ -591,11 +587,18 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
     window._cloudAuthReady = false;
+    window._cloudAuth = null;
+    window._cloudAdminUser = null;
     window._cloudDb = null;
     window._cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'luzoswiry-app';
     window._cloudStatusText = 'Tryb lokalny (brak podłączonej bazy w chmurze)';
@@ -627,15 +630,21 @@
           return false;
         }
         const app = initializeApp(cfg, 'luzoswiry-cloud-' + Date.now());
-        const auth = getAuth(app);
+        window._cloudAuth = getAuth(app);
         window._cloudDb = getFirestore(app);
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !localStorage.getItem(CUSTOM_CLOUD_CFG_KEY)) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-        window._cloudAuthReady = Boolean(auth.currentUser);
+        window._cloudAuthReady = true;
         window._cloudStatusText = `🟢 Połączono z bazą online (Projekt: ${cfg.projectId})`;
+
+        onAuthStateChanged(window._cloudAuth, (user) => {
+          window._cloudAdminUser = user || null;
+          if (typeof state !== 'undefined') {
+            state.isUserPreview = !user;
+            if (typeof applyRoleModeUI === 'function') applyRoleModeUI();
+            if (typeof updateNavActive === 'function') updateNavActive();
+            if (typeof render === 'function') render();
+          }
+        });
+
         startPortalRealtimeSync();
         return true;
       } catch (err) {
@@ -644,6 +653,26 @@
         window._cloudStatusText = `🔴 Błąd połączenia z bazą: ${err.message || err}`;
         return false;
       }
+    };
+
+    window.firebaseAdminSignIn = async function(email, password) {
+      if (!window._cloudAuth) {
+        await window.initCloudBackend();
+      }
+      if (!window._cloudAuth) {
+        throw new Error('Brak aktywnego połączenia z Firebase. Sprawdź konfigurację projektu.');
+      }
+      const cred = await signInWithEmailAndPassword(window._cloudAuth, email, password);
+      window._cloudAdminUser = cred.user;
+      window._cloudAuthReady = true;
+      return cred.user;
+    };
+
+    window.firebaseAdminSignOut = async function() {
+      if (window._cloudAuth) {
+        await signOut(window._cloudAuth);
+      }
+      window._cloudAdminUser = null;
     };
 
     function startPortalRealtimeSync() {
@@ -1717,8 +1746,15 @@
       }
     }
 
-    function toggleUserMode() {
+    async function toggleUserMode() {
       if (!state.isUserPreview) {
+        try {
+          if (typeof window.firebaseAdminSignOut === 'function') {
+            await window.firebaseAdminSignOut();
+          }
+        } catch (err) {
+          console.warn('Błąd wylogowania Firebase:', err);
+        }
         state.isUserPreview = true;
         sessionStorage.removeItem(ADMIN_SESSION_KEY);
         applyRoleModeUI();
@@ -1731,49 +1767,25 @@
     }
 
     function openAdminAuthModal() {
-      const savedHash = localStorage.getItem(ADMIN_HASH_KEY) || (state.data && state.data.adminPasswordHash) || '';
-      const savedHint = localStorage.getItem(ADMIN_HINT_KEY) || (state.data && state.data.adminPasswordHint) || '';
-      const isFirstSetup = !savedHash;
-
-      document.getElementById('admin-auth-pass').value = '';
-      document.getElementById('admin-auth-pass-confirm').value = '';
-      document.getElementById('admin-auth-hint').value = '';
-
-      const titleEl = document.getElementById('admin-auth-title');
-      const descEl = document.getElementById('admin-auth-desc');
-      const passLbl = document.getElementById('admin-auth-pass-label');
-      const confirmWrap = document.getElementById('admin-auth-confirm-wrap');
-      const hintWrap = document.getElementById('admin-auth-hint-wrap');
-      const hintDisp = document.getElementById('admin-auth-hint-display');
+      const emailEl = document.getElementById('admin-auth-email');
+      const passEl = document.getElementById('admin-auth-pass');
+      const errEl = document.getElementById('admin-auth-error');
       const submitBtn = document.getElementById('admin-auth-submit-btn');
 
-      if (isFirstSetup) {
-        titleEl.textContent = '🛡️ Ustaw hasło Administratora';
-        descEl.textContent = 'Pierwsze logowanie właściciela: ustaw swoje prywatne hasło administratora (min. 4 znaki). Od tej chwili tylko Ty będziesz mógł odblokować edycję strony.';
-        passLbl.textContent = 'Nowe hasło administratora';
-        confirmWrap.classList.remove('hidden');
-        hintWrap.classList.remove('hidden');
-        hintDisp.classList.add('hidden');
-        submitBtn.textContent = '💾 Ustaw hasło i wejdź jako Admin';
-      } else {
-        titleEl.textContent = '🔐 Logowanie Administratora';
-        descEl.textContent = 'Podaj swoje hasło administratora, aby odblokować edycję lekcji, zdjęć i Panel Admina.';
-        passLbl.textContent = 'Hasło administratora';
-        confirmWrap.classList.add('hidden');
-        hintWrap.classList.add('hidden');
-        if (savedHint) {
-          hintDisp.textContent = `💡 Twoja wskazówka: ${savedHint}`;
-          hintDisp.classList.remove('hidden');
-        } else {
-          hintDisp.classList.add('hidden');
-        }
-        submitBtn.textContent = '🔓 Odblokuj Tryb Admina';
+      if (passEl) passEl.value = '';
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '🔓 Zaloguj się do Panelu Admina';
       }
 
       const modal = document.getElementById('admin-auth-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      setTimeout(() => document.getElementById('admin-auth-pass').focus(), 50);
+      setTimeout(() => (emailEl && !emailEl.value ? emailEl : passEl)?.focus(), 50);
     }
 
     function closeAdminAuthModal() {
@@ -1784,73 +1796,67 @@
 
     async function submitAdminAuth(ev) {
       ev.preventDefault();
+      const email = document.getElementById('admin-auth-email').value.trim();
       const pass = document.getElementById('admin-auth-pass').value;
-      const savedHash = localStorage.getItem(ADMIN_HASH_KEY) || (state.data && state.data.adminPasswordHash) || '';
+      const errEl = document.getElementById('admin-auth-error');
+      const submitBtn = document.getElementById('admin-auth-submit-btn');
 
-      if (!savedHash) {
-        const confirmPass = document.getElementById('admin-auth-pass-confirm').value;
-        const hint = document.getElementById('admin-auth-hint').value.trim();
-        if (pass.length < 4) {
-          return showToast('Hasło administratora musi mieć minimum 4 znaki.');
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (!email || !pass) {
+        if (errEl) {
+          errEl.textContent = 'Podaj adres e-mail i hasło administratora.';
+          errEl.classList.remove('hidden');
         }
-        if (pass !== confirmPass) {
-          return showToast('Wpisane hasła nie są identyczne.');
-        }
-        const newHash = await hashPassword('ADMIN_MASTER_' + pass);
-        localStorage.setItem(ADMIN_HASH_KEY, newHash);
-        localStorage.setItem(ADMIN_HINT_KEY, hint);
-        state.data.adminPasswordHash = newHash;
-        state.data.adminPasswordHint = hint;
-        await saveData();
+        return;
+      }
 
+      try {
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '⏳ Logowanie...';
+        }
+        await window.firebaseAdminSignIn(email, pass);
         state.isUserPreview = false;
         sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
         applyRoleModeUI();
         closeAdminAuthModal();
         updateNavActive();
         render();
-        showToast('Ustawiono hasło! Jesteś zalogowany jako Administrator.');
-        return;
+        showToast('🔓 Zalogowano jako Administrator (Firebase Auth)!');
+      } catch (err) {
+        console.warn('Błąd logowania administratora:', err);
+        let msg = 'Nie udało się zalogować. Sprawdź e-mail i hasło.';
+        if (err && err.code) {
+          if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+            msg = '❌ Błędny adres e-mail lub hasło administratora.';
+          } else if (err.code === 'auth/invalid-email') {
+            msg = '❌ Nieprawidłowy format adresu e-mail.';
+          } else if (err.code === 'auth/too-many-requests') {
+            msg = '⏳ Zbyt wiele nieudanych prób. Odczekaj chwilę i spróbuj ponownie.';
+          } else {
+            msg = `❌ Błąd logowania (${err.code}).`;
+          }
+        } else if (err && err.message) {
+          msg = err.message;
+        }
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+        showToast(msg);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '🔓 Zaloguj się do Panelu Admina';
+        }
       }
-
-      const inputHash = await hashPassword('ADMIN_MASTER_' + pass);
-      if (inputHash !== savedHash) {
-        return showToast('❌ Błędne hasło administratora!');
-      }
-
-      state.isUserPreview = false;
-      sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-      applyRoleModeUI();
-      closeAdminAuthModal();
-      updateNavActive();
-      render();
-      showToast('🔓 Odblokowano Tryb Administratora!');
     }
 
     async function changeAdminPasswordFromPanel() {
-      const curPass = document.getElementById('adm-sec-cur-pass').value;
-      const newPass = document.getElementById('adm-sec-new-pass').value;
-      const newHint = document.getElementById('adm-sec-new-hint').value.trim();
-      const savedHash = localStorage.getItem(ADMIN_HASH_KEY) || (state.data && state.data.adminPasswordHash) || '';
-
-      if (savedHash) {
-        const curHash = await hashPassword('ADMIN_MASTER_' + curPass);
-        if (curHash !== savedHash) {
-          return showToast('❌ Obecne hasło administratora jest nieprawidłowe.');
-        }
-      }
-      if (newPass.length < 4) {
-        return showToast('Nowe hasło musi mieć minimum 4 znaki.');
-      }
-      const nextHash = await hashPassword('ADMIN_MASTER_' + newPass);
-      localStorage.setItem(ADMIN_HASH_KEY, nextHash);
-      localStorage.setItem(ADMIN_HINT_KEY, newHint);
-      state.data.adminPasswordHash = nextHash;
-      state.data.adminPasswordHint = newHint;
-      await saveData();
-      document.getElementById('adm-sec-cur-pass').value = '';
-      document.getElementById('adm-sec-new-pass').value = '';
-      showToast('🔑 Zmieniono hasło administratora!');
+      showToast('Hasło administratora zmienisz bezpośrednio w Firebase Console → Authentication → Users.');
     }
 
     function navigate(page, id = null) {
@@ -3735,36 +3741,25 @@
             </div>
           </section>
 
-          <!-- ZABEZPIECZENIE HASŁEM ADMINISTRATORA -->
+          <!-- ZABEZPIECZENIE KONTEM ADMINISTRATORA (FIREBASE AUTH) -->
           <section class="bg-white rounded-3xl p-6 sm:p-8 border-2 border-amber-300 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="font-display text-xl font-extrabold text-slate-900">🛡️ Hasło Administratora (Ochrona przed edycją przez uczniów)</h2>
-                <p class="text-xs text-slate-600 mt-0.5">Odwiedzający stronę widzą ją wyłącznie jako uczniowie. Tylko osoba znająca to hasło może włączyć Tryb Admina.</p>
+                <h2 class="font-display text-xl font-extrabold text-slate-900">🛡️ Konto Administratora (Firebase Authentication)</h2>
+                <p class="text-xs text-slate-600 mt-0.5">
+                  Logowanie odbywa się przez Firebase Authentication (Email + Hasło). Aby zmienić hasło lub dodać innego administratora, przejdź do
+                  <strong>Firebase Console → Build → Authentication → Users</strong>.
+                </p>
               </div>
               <button type="button" onclick="toggleUserMode()" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold">
-                🔒 Zablokuj i wyloguj z Admina teraz
+                🔒 Wyloguj z Admina teraz
               </button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Obecne hasło admina</label>
-                <input id="adm-sec-cur-pass" type="password" placeholder="Obecne hasło..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            ${window._cloudAdminUser ? `
+              <div class="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
+                ✅ Zalogowano jako: <span>${escapeHtml(window._cloudAdminUser.email || 'Admin')}</span> (UID: <code>${escapeHtml(window._cloudAdminUser.uid || '')}</code>)
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Nowe hasło admina (min. 4 znaki)</label>
-                <input id="adm-sec-new-pass" type="password" placeholder="Nowe hasło..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Wskazówka awaryjna</label>
-                <input id="adm-sec-new-hint" type="text" value="${escapeHtml(localStorage.getItem(ADMIN_HINT_KEY) || (state.data && state.data.adminPasswordHint) || '')}" placeholder="Twoja podpowiedź..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-              </div>
-            </div>
-            <div class="flex justify-end">
-              <button type="button" onclick="changeAdminPasswordFromPanel()" class="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-2xs">
-                🔑 Zapisz nowe hasło administratora
-              </button>
-            </div>
+            ` : ''}
           </section>
 
           <!-- EDYCJA NAZW ZAKŁADEK I NAGŁÓWKÓW STRONY -->
@@ -5704,7 +5699,7 @@
         if (restored) state.currentUser = restored;
       }
 
-      state.isUserPreview = sessionStorage.getItem(ADMIN_SESSION_KEY) !== '1';
+      state.isUserPreview = !window._cloudAdminUser;
       applyRoleModeUI();
       updateHeaderAccountUI();
       updateLogoDisplay();
