@@ -1576,34 +1576,8 @@ async function handleAccountLogin(ev) {
   }
 
 
-{
-      ev.preventDefault();
-      const email = document.getElementById('login-email').value.trim().toLowerCase();
-      const password = document.getElementById('login-password').value;
-      const passwordHash = await hashPassword(password);
 
-      const accounts = getLocalAccountsMap();
-      let user = accounts[email] || null;
-      if (!user && typeof window.cloudLoadUserAccount === 'function') {
-        user = await window.cloudLoadUserAccount(email);
-      }
 
-      if (!user) {
-        return showToast('Nie znaleziono konta dla tego adresu e-mail.');
-      }
-      if (user.passwordHash !== passwordHash) {
-        return showToast('Nieprawidłowe hasło. Użyj zakładki „Odzyskaj hasło”, jeśli nie pamiętasz.');
-      }
-
-      accounts[email] = user;
-      saveLocalAccountsMap(accounts);
-      state.currentUser = user;
-      localStorage.setItem(SESSION_USER_KEY, email);
-      updateHeaderAccountUI();
-      closeAuthModal();
-      render();
-      showToast(`Zalogowano jako ${user.name}!`);
-    }
 
        async function requestPasswordResetCode() {
       const email = document.getElementById('reset-email').value.trim().toLowerCase();
