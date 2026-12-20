@@ -596,17 +596,6 @@
     sendPasswordResetEmail
   } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-  const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
-  window._cloudAuthReady = false;
-  window._cloudAuth = null;
-  window._cloudAdminUser = null;
-  window._cloudDb = null;
-  window._cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'luzoswiry-app';
-  window._cloudStatusText = 'Tryb lokalny (brak podłączonej bazy w chmurze)';
-
-
-
     const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
     window._cloudAuthReady = false;
     window._cloudAuth = null;
