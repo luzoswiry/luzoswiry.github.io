@@ -704,9 +704,105 @@
     window._cloudAdminUser = null;
   };
 
-  // --- LOGOWANIE I REJESTRACJA UCZNIÓW ---
+    // --- LOGOWANIE I REJESTRACJA UCZNIÓW ---
   window.signInWithEmailAndPassword = async function (_auth, email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return { user: data.user };
+  };
+
+  window.firebaseRegisterUser = async function (email, password, name = '', hint = '', progress = {}) {
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) throw error;
+    if (data.user) {
+      const role = ADMIN_EMAILS.includes(email.toLowerCase()) ? 'admin' : 'user';
+      await supabase.from('user_profiles').upsert({
+        id: data.user.id,
+        email: email.toLowerCase(),
+        name: name || email.split('@')[0],
+        hint,
+        role,
+        progress
+      });
+    }
+    return data.user;
+  };
+
+  window.firebaseSendResetEmail = async function (email) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+    if (error) throw error;
+  };
+
+  // --- ZAPIS / ODCZYT TREŚCI PORTALU (SQL) ---
+  window.cloudSavePortalData = async function (dataObj) {
+    try {
+      const { error } = await supabase
+        .from('portal_data')
+        .upsert({ id: 1, payload: dataObj, updated_at: new Date().toISOString() });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e.message || String(e) };
+    }
+  };
+
+  window.cloudLoadPortalDataOnce = async function () {
+    try {
+      const { data, error } = await supabase
+        .from('portal_data')
+        .select('payload')
+        .eq('id', 1)
+        .maybeSingle();
+      if (error || !data) return null;
+      return data.payload;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  // --- ZAPIS / ODCZYT POSTĘPÓW UCZNIA (SQL) ---
+  window.cloudSaveUserAccount = async function (accountObj) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || !session.user) return;
+      await supabase.from('user_profiles').upsert({
+        id: session.user.id,
+        email: accountObj.email.toLowerCase(),
+        name: accountObj.name || accountObj.email.split('@')[0],
+        hint: accountObj.hint || '',
+        progress: accountObj.progress || {}
+      });
+    } catch (e) {
+      console.warn('Błąd zapisu postępu w Supabase:', e);
+    }
+  };
+
+  window.cloudLoadUserAccount = async function () {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || !session.user) return null;
+      const { data: profile } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .eq('id', session.user.id)
+        .maybeSingle();
+      if (!profile) return null;
+      return {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        hint: profile.hint,
+        progress: profile.progress || {}
+      };
+    } catch (_) {
+      return null;
+    }
+  };
+
+  window._cloudInitPromise = window.initCloudBackend();
+</script>
 
 
 </script>
