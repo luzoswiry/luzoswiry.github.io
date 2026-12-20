@@ -1543,21 +1543,10 @@ async function handleAccountLogin(ev) {
     // (zastępuje stare ręczne sprawdzanie passwordHash)
     await window.signInWithEmailAndPassword(window._cloudAuth, email, password);
 
-    // 5. Po udanym logowaniu szukamy danych profilu użytkownika (np. nazwy)
-    // najpierw lokalnie, a potem w bazie Firestore
+        // 5. Logujemy i zamykamy okno od razu (bez czekania na Firestore)
     const accounts = getLocalAccountsMap();
-    let user = accounts[email] || null;
-    if (!user && typeof window.cloudLoadUserAccount === 'function') {
-      user = await window.cloudLoadUserAccount(email);
-    }
+    let user = accounts[email] || { email: email, name: email.split('@')[0] };
 
-    // 6. Jeśli użytkownik loguje się np. na incognito i nie ma jeszcze profilu w bazie,
-    // tworzymy tymczasowy obiekt, żeby aplikacja się nie wykrzaczyła
-    if (!user) {
-      user = { email: email, name: email.split('@')[0] };
-    }
-
-    // 7. Zapisujemy sesję lokalnie i odświeżamy wygląd strony
     accounts[email] = user;
     saveLocalAccountsMap(accounts);
     state.currentUser = user;
@@ -1567,7 +1556,24 @@ async function handleAccountLogin(ev) {
     render();
     showToast(`Zalogowano jako ${user.name}!`);
 
-  } catch (err) {
+// 6. Pełny profil z chmury dociągamy w tle (lub zapisujemy, jeśli go nie ma)
+    if (typeof window.cloudLoadUserAccount === 'function') {
+      window.cloudLoadUserAccount(email).then(remoteUser => {
+        if (remoteUser) {
+          state.currentUser = remoteUser;
+          accounts[email] = remoteUser;
+          saveLocalAccountsMap(accounts);
+          updateHeaderAccountUI();
+          render();
+        } else if (typeof window.cloudSaveUserAccount === 'function') {
+          window.cloudSaveUserAccount(user);
+        }
+      });
+    }
+
+  } catch (err) {    
+
+      
     // 8. Jeśli Firebase odrzuci logowanie, wypisujemy błąd w konsoli i pokazujemy czytelny komunikat
     console.error('Błąd logowania Firebase:', err);
 
