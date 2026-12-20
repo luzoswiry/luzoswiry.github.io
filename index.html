@@ -591,9 +591,12 @@
       getAuth,
       signInWithEmailAndPassword,
       signOut,
-      onAuthStateChanged
+      onAuthStateChanged,
+      sendPasswordResetEmail
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+
 
     const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
     window._cloudAuthReady = false;
@@ -669,11 +672,21 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
       return cred.user;
     };
 
-    window.firebaseAdminSignOut = async function() {
+           window.firebaseAdminSignOut = async function() {
       if (window._cloudAuth) {
         await signOut(window._cloudAuth);
       }
       window._cloudAdminUser = null;
+    };
+
+    window.firebaseSendResetEmail = async function(email) {
+      if (!window._cloudAuth) {
+        await window.initCloudBackend();
+      }
+      if (!window._cloudAuth) {
+        throw new Error('Brak połączenia z Firebase.');
+      }
+      await sendPasswordResetEmail(window._cloudAuth, email);
     };
 
     function startPortalRealtimeSync() {
@@ -1510,34 +1523,23 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
       showToast(`Zalogowano jako ${user.name}!`);
     }
 
-    let _pendingResetCode = null;
-    let _pendingResetEmail = null;
-
-    async function requestPasswordResetCode() {
+       async function requestPasswordResetCode() {
       const email = document.getElementById('reset-email').value.trim().toLowerCase();
       if (!email) return showToast('Wpisz adres e-mail swojego konta.');
 
-      const accounts = getLocalAccountsMap();
-      let user = accounts[email] || null;
-      if (!user && typeof window.cloudLoadUserAccount === 'function') {
-        user = await window.cloudLoadUserAccount(email);
+      try {
+        await window.firebaseSendResetEmail(email);
+        const box = document.getElementById('reset-code-box');
+        const info = document.getElementById('reset-code-info');
+        if (box && info) {
+          box.classList.remove('hidden');
+          info.innerHTML = `<div class="text-emerald-800">✅ Wysłaliśmy link do zresetowania hasła na adres <strong>${escapeHtml(email)}</strong>. Sprawdź skrzynkę (również folder Spam).</div>`;
+        }
+        showToast('Wysłano e-mail z linkiem do resetu hasła!');
+      } catch (err) {
+        showToast('Nie udało się wysłać e-maila: ' + (err && err.message ? err.message : err));
       }
-      if (!user) {
-        return showToast('Brak konta powiązanego z tym adresem e-mail.');
-      }
-
-      _pendingResetEmail = email;
-      _pendingResetCode = String(Math.floor(100000 + Math.random() * 900000));
-      const box = document.getElementById('reset-code-box');
-      const info = document.getElementById('reset-code-info');
-      box.classList.remove('hidden');
-      info.innerHTML = `
-        <div>Podpowiedź z konta: <span class="underline">${escapeHtml(user.hint || 'brak')}</span></div>
-        <div class="mt-1">Twój kod weryfikacyjny do zmiany hasła: <span class="px-2 py-0.5 rounded bg-white border border-amber-400 font-mono text-sm text-slate-900">${_pendingResetCode}</span></div>
-      `;
-      showToast('Wygenerowano kod odzyskiwania hasła!');
-    }
-
+  
     async function confirmPasswordReset() {
       const code = document.getElementById('reset-code-input').value.trim();
       const newPass = document.getElementById('reset-new-password').value;
