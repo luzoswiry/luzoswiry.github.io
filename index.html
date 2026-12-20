@@ -585,221 +585,148 @@
     <div id="toast-msg" class="px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl"></div>
   </div>
 
- <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-  import {
-    getAuth,
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    signOut,
-    onAuthStateChanged,
-    sendPasswordResetEmail
-  } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { initializeFirestore, getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-window.signInWithEmailAndPassword = signInWithEmailAndPassword;
+<script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+  // === TWOJE DANE Z SUPABASE ===
+  const SUPABASE_URL = 'https://wgrvatbidnhsxomqgkfx.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_5-TDdskkinN1UWB3Muop_w_WRgW4FeG';
 
-    const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
-    window._cloudAuthReady = false;
-    window._cloudAuth = null;
-    window._cloudAdminUser = null;
-    window._cloudDb = null;
-    window._cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'luzoswiry-app';
-    window._cloudStatusText = 'Tryb lokalny (brak podłączonej bazy w chmurze)';
+  // Adresy e-mail z uprawnieniami administratora
+  const ADMIN_EMAILS = ['mico.20@wp.pl'];
 
-    function resolveFirebaseConfig() {
-      const stored = localStorage.getItem(CUSTOM_CLOUD_CFG_KEY);
-      if (stored) {
-        try {
-          return JSON.parse(stored);
-        } catch (_) {}
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window._supabase = supabase;
+  window._cloudAuthReady = false;
+  window._cloudAdminUser = null;
+  window._cloudStatusText = 'Łączenie z Supabase (SQL)...';
+
+  function syncSessionUser(user, profile = null) {
+    const isAdmin = !!(
+      user &&
+      ((profile && profile.role === 'admin') ||
+        (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())))
+    );
+    window._cloudAdminUser = isAdmin ? user : null;
+
+    if (typeof state !== 'undefined') {
+      state.isUserPreview = !isAdmin;
+      if (user) {
+        state.currentUser = {
+          id: user.id,
+          email: user.email,
+          name: (profile && profile.name) || user.email.split('@')[0],
+          hint: (profile && profile.hint) || '',
+          progress: (profile && profile.progress) || {}
+        };
       }
-      if (typeof DEFAULT_DATA !== 'undefined' && DEFAULT_DATA.cloudFirebaseConfig) {
-        return DEFAULT_DATA.cloudFirebaseConfig;
-      }
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        try {
-          return JSON.parse(__firebase_config);
-        } catch (_) {}
-      }
-      return null;
+      if (typeof applyRoleModeUI === 'function') applyRoleModeUI();
+      if (typeof updateHeaderAccountUI === 'function') updateHeaderAccountUI();
+      if (typeof updateNavActive === 'function') updateNavActive();
+      if (typeof render === 'function') render();
     }
-
-    window.initCloudBackend = async function() {
-      try {
-        const cfg = resolveFirebaseConfig();
-        if (!cfg || !cfg.apiKey || !cfg.projectId) {
-          window._cloudAuthReady = false;
-          window._cloudStatusText = '⚪ Baza online niepodłączona (działa zapis lokalny w przeglądarce)';
-          return false;
-        }
-      const app = initializeApp(cfg, 'luzoswiry-cloud');
-window._cloudAuth = getAuth(app);
-window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true });
-
-        window._cloudAuthReady = true;
-        window._cloudStatusText = `🟢 Połączono z bazą online (Projekt: ${cfg.projectId})`;
-
-        // mico.20@wp.pl
-const ADMIN_EMAILS = ['mico.20@wp.pl'];
-
-onAuthStateChanged(window._cloudAuth, (user) => {
-  const isAdmin = !!(user && user.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
-  window._cloudAdminUser = isAdmin ? user : null;
-  if (typeof state !== 'undefined') {
-    state.isUserPreview = !isAdmin;
-    if (typeof applyRoleModeUI === 'function') applyRoleModeUI();
-    if (typeof updateNavActive === 'function') updateNavActive();
-    if (typeof render === 'function') render();
   }
-});
 
-        
-
-
-        startPortalRealtimeSync();
-        return true;
-      } catch (err) {
-        console.warn('Błąd połączenia z bazą online:', err);
-        window._cloudAuthReady = false;
-        window._cloudStatusText = `🔴 Błąd połączenia z bazą: ${err.message || err}`;
-        return false;
-      }
-    };
-
-    window.firebaseAdminSignIn = async function(email, password) {
-      if (!window._cloudAuth) {
-        await window.initCloudBackend();
-      }
-      if (!window._cloudAuth) {
-        throw new Error('Brak aktywnego połączenia z Firebase. Sprawdź konfigurację projektu.');
-      }
-      const cred = await signInWithEmailAndPassword(window._cloudAuth, email, password);
-      window._cloudAdminUser = cred.user;
+  window.initCloudBackend = async function () {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
       window._cloudAuthReady = true;
-      return cred.user;
-    };
+      window._cloudStatusText = '🟢 Połączono z Supabase (PostgreSQL + Auth)';
 
-           window.firebaseAdminSignOut = async function() {
-      if (window._cloudAuth) {
-        await signOut(window._cloudAuth);
+      if (session && session.user) {
+        const { data: profile } = await supabase
+          .from('user_profiles')
+          .select('*')
+          .eq('id', session.user.id)
+          .maybeSingle();
+        syncSessionUser(session.user, profile);
+      } else {
+        syncSessionUser(null, null);
       }
-      window._cloudAdminUser = null;
-    };
 
-       window.firebaseSendResetEmail = async function(email) {
-      if (!window._cloudAuth) {
-        await window.initCloudBackend();
-      }
-      if (!window._cloudAuth) {
-        throw new Error('Brak połączenia z Firebase.');
-      }
-      await sendPasswordResetEmail(window._cloudAuth, email);
-    };
-
-    window.firebaseRegisterUser = async function(email, password) {
-      if (!window._cloudAuth) {
-        await window.initCloudBackend();
-      }
-      if (!window._cloudAuth) {
-        throw new Error('Brak połączenia z Firebase.');
-      }
-      const cred = await createUserWithEmailAndPassword(window._cloudAuth, email, password);
-      return cred.user;
-    };
-
-
-    function startPortalRealtimeSync() {
-      if (!window._cloudAuthReady || !window._cloudDb) return;
-      const portalRef = doc(window._cloudDb, 'artifacts', window._cloudAppId, 'public', 'data', 'luzoswiry_portal', 'main_content');
-      onSnapshot(portalRef, (snap) => {
-        if (!snap.exists()) return;
-        const remoteData = snap.data();
-        if (!remoteData || !remoteData.payloadJson) return;
-        if (window._skipNextRemoteSync) {
-          window._skipNextRemoteSync = false;
-          return;
+      supabase.auth.onAuthStateChange(async (_event, newSession) => {
+        if (newSession && newSession.user) {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('*')
+            .eq('id', newSession.user.id)
+            .maybeSingle();
+          syncSessionUser(newSession.user, profile);
+        } else {
+          syncSessionUser(null, null);
         }
-        try {
-          const parsed = JSON.parse(remoteData.payloadJson);
-          if (typeof window.applyRemotePortalData === 'function') {
-            window.applyRemotePortalData(parsed);
-          }
-        } catch (e) {
-          console.warn('Błąd odczytu danych portalu z bazy:', e);
-        }
-      }, (err) => {
-        console.warn('Nasłuch bazy danych:', err);
       });
+
+      // Synchronizacja w czasie rzeczywistym po zapisaniu zmian przez admina
+      supabase
+        .channel('portal-changes')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'portal_data', filter: 'id=eq.1' },
+          (payload) => {
+            if (payload.new && payload.new.payload && typeof window.applyRemotePortalData === 'function') {
+              window.applyRemotePortalData(payload.new.payload);
+            }
+          }
+        )
+        .subscribe();
+
+      return true;
+    } catch (err) {
+      console.warn('Błąd połączenia z Supabase:', err);
+      window._cloudAuthReady = false;
+      window._cloudStatusText = '🔴 Błąd połączenia z Supabase';
+      return false;
     }
+  };
 
-    window.cloudSavePortalData = async function(dataObj) {
-      if (!window._cloudAuthReady || !window._cloudDb) {
-        return { ok: false, error: 'Brak aktywnego połączenia z Firebase.' };
+  // --- LOGOWANIE ADMINISTRATORA ---
+  window.firebaseAdminSignIn = async function (email, password) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+    if (!isAdmin) {
+      const { data: profile } = await supabase
+        .from('user_profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      if (!profile || profile.role !== 'admin') {
+        throw new Error('To konto nie ma uprawnień administratora.');
       }
-      try {
-        const payloadJson = JSON.stringify(dataObj);
-        const sizeBytes = new Blob([payloadJson]).size;
-        if (sizeBytes > 950000) {
-          const sizeMb = (sizeBytes / 1048576).toFixed(2);
-          return {
-            ok: false,
-            error: `Dane są za duże dla jednego dokumentu Firestore (${sizeMb} MB, limit ok. 1 MB). Usuń lub zmniejsz zdjęcia wgrane z dysku i użyj linków URL.`
-          };
-        }
-        window._skipNextRemoteSync = true;
-        const portalRef = doc(window._cloudDb, 'artifacts', window._cloudAppId, 'public', 'data', 'luzoswiry_portal', 'main_content');
-        await setDoc(portalRef, {
-          payloadJson,
-          updatedAt: new Date().toISOString()
-        });
-        return { ok: true };
-      } catch (e) {
-        window._skipNextRemoteSync = false;
-        console.warn('Błąd zapisu treści portalu w bazie:', e);
-        return { ok: false, error: e && e.message ? e.message : String(e) };
-      }
-    };
+    }
+    window._cloudAdminUser = data.user;
+    return data.user;
+  };
 
-    window.cloudLoadPortalDataOnce = async function() {
-      if (!window._cloudAuthReady || !window._cloudDb) return null;
-      try {
-        const portalRef = doc(window._cloudDb, 'artifacts', window._cloudAppId, 'public', 'data', 'luzoswiry_portal', 'main_content');
-        const snap = await getDoc(portalRef);
-        if (snap.exists() && snap.data().payloadJson) {
-          return JSON.parse(snap.data().payloadJson);
-        }
-        return null;
-      } catch (e) {
-        return null;
-      }
-    };
+  window.firebaseAdminSignOut = async function () {
+    await supabase.auth.signOut();
+    window._cloudAdminUser = null;
+  };
 
-    window.cloudSaveUserAccount = async function(accountObj) {
-      if (!window._cloudAuthReady || !window._cloudDb) return;
-      try {
-        const safeKey = encodeURIComponent(accountObj.email.toLowerCase());
-        const ref = doc(window._cloudDb, 'artifacts', window._cloudAppId, 'public', 'data', 'luzoswiry_users', safeKey);
-        await setDoc(ref, accountObj);
-      } catch (e) {
-        console.warn('Błąd zapisu konta w chmurze:', e);
-      }
-    };
+  // --- LOGOWANIE I REJESTRACJA UCZNIÓW ---
+  window.signInWithEmailAndPassword = async function (_auth, email, password) {
+    const { data, error } = await supabase.auth.signInWithPassword({
 
-    window.cloudLoadUserAccount = async function(email) {
-      if (!window._cloudAuthReady || !window._cloudDb) return null;
-      try {
-        const safeKey = encodeURIComponent(email.toLowerCase());
-        const ref = doc(window._cloudDb, 'artifacts', window._cloudAppId, 'public', 'data', 'luzoswiry_users', safeKey);
-        const snap = await getDoc(ref);
-        return snap.exists() ? snap.data() : null;
-      } catch (e) {
-        return null;
-      }
-    };
 
-    window._cloudInitPromise = window.initCloudBackend();
-  </script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   <script>
     // =========================================================================
@@ -1500,7 +1427,7 @@ onAuthStateChanged(window._cloudAuth, (user) => {
         progress: guestProgress
       };
 try {
-  await window.firebaseRegisterUser(email, password);
+  await window.firebaseRegisterUser(email, password, name, hint, guestProgress);
 } catch (err) {
   if (err && err.code === 'auth/email-already-in-use') {
     return showToast('Ten adres e-mail jest już zarejestrowany.');
