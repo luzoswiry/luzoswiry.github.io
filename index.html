@@ -1539,7 +1539,7 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
       } catch (err) {
         showToast('Nie udało się wysłać e-maila: ' + (err && err.message ? err.message : err));
       }
-  
+  }
     async function confirmPasswordReset() {
       const code = document.getElementById('reset-code-input').value.trim();
       const newPass = document.getElementById('reset-new-password').value;
