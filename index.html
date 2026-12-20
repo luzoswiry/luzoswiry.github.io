@@ -657,20 +657,22 @@
         }
       });
 
-              // Synchronizacja w czasie rzeczywistym (subskrybuj tylko raz)
-      if (!window._portalChannelInit) {
-        window._portalChannelInit = true;
-        .channel('portal-changes')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'portal_data', filter: 'id=eq.1' },
-          (payload) => {
-            if (payload.new && payload.new.payload && typeof window.applyRemotePortalData === 'function') {
-              window.applyRemotePortalData(payload.new.payload);
-            }
-          }
-        )
-        .subscribe();
+        if (!window._portalChannelInit) {
+  window._portalChannelInit = true;
+  supabase
+    .channel('portal-changes')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'portal_data', filter: 'id=eq.1' },
+      (payload) => {
+        if (payload.new && payload.new.payload && typeof window.applyRemotePortalData === 'function') {
+          window.applyRemotePortalData(payload.new.payload);
+        }
+      }
+    )
+    .subscribe();
+}
+
 
 
       return true;
