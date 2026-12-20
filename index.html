@@ -585,16 +585,25 @@
     <div id="toast-msg" class="px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl"></div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged,
-      sendPasswordResetEmail
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+ <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+  import {
+    getAuth,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged,
+    sendPasswordResetEmail
+  } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+  const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
+  window._cloudAuthReady = false;
+  window._cloudAuth = null;
+  window._cloudAdminUser = null;
+  window._cloudDb = null;
+  window._cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'luzoswiry-app';
+  window._cloudStatusText = 'Tryb lokalny (brak podłączonej bazy w chmurze)';
 
 
 
@@ -679,7 +688,7 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
       window._cloudAdminUser = null;
     };
 
-    window.firebaseSendResetEmail = async function(email) {
+       window.firebaseSendResetEmail = async function(email) {
       if (!window._cloudAuth) {
         await window.initCloudBackend();
       }
@@ -688,6 +697,18 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
       }
       await sendPasswordResetEmail(window._cloudAuth, email);
     };
+
+    window.firebaseRegisterUser = async function(email, password) {
+      if (!window._cloudAuth) {
+        await window.initCloudBackend();
+      }
+      if (!window._cloudAuth) {
+        throw new Error('Brak połączenia z Firebase.');
+      }
+      const cred = await createUserWithEmailAndPassword(window._cloudAuth, email, password);
+      return cred.user;
+    };
+
 
     function startPortalRealtimeSync() {
       if (!window._cloudAuthReady || !window._cloudDb) return;
@@ -1479,6 +1500,17 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
         createdAt: new Date().toISOString(),
         progress: guestProgress
       };
+try {
+  await window.firebaseRegisterUser(email, password);
+} catch (err) {
+  if (err && err.code === 'auth/email-already-in-use') {
+    return showToast('Ten adres e-mail jest już zarejestrowany.');
+  }
+  if (err && err.code === 'auth/weak-password') {
+    return showToast('Hasło musi mieć minimum 6 znaków.');
+  }
+  return showToast('Błąd rejestracji: ' + (err && err.message ? err.message : err));
+}
 
       accounts[email] = newUser;
       saveLocalAccountsMap(accounts);
