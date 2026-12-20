@@ -657,8 +657,9 @@
         }
       });
 
-      // Synchronizacja w czasie rzeczywistym po zapisaniu zmian przez admina
-      supabase
+              // Synchronizacja w czasie rzeczywistym (subskrybuj tylko raz)
+      if (!window._portalChannelInit) {
+        window._portalChannelInit = true;
         .channel('portal-changes')
         .on(
           'postgres_changes',
@@ -670,6 +671,7 @@
           }
         )
         .subscribe();
+
 
       return true;
     } catch (err) {
