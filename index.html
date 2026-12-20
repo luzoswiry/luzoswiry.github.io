@@ -655,12 +655,7 @@ onAuthStateChanged(window._cloudAuth, (user) => {
 });
 
         
-            state.isUserPreview = !user;
-            if (typeof applyRoleModeUI === 'function') applyRoleModeUI();
-            if (typeof updateNavActive === 'function') updateNavActive();
-            if (typeof render === 'function') render();
-          }
-        });
+
 
         startPortalRealtimeSync();
         return true;
