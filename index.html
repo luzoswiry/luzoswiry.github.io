@@ -640,9 +640,21 @@ window._cloudDb = initializeFirestore(app, { experimentalForceLongPolling: true 
         window._cloudAuthReady = true;
         window._cloudStatusText = `🟢 Połączono z bazą online (Projekt: ${cfg.projectId})`;
 
-        onAuthStateChanged(window._cloudAuth, (user) => {
-          window._cloudAdminUser = user || null;
-          if (typeof state !== 'undefined') {
+        // mico.20@wp.pl
+const ADMIN_EMAILS = ['mico.20@wp.pl'];
+
+onAuthStateChanged(window._cloudAuth, (user) => {
+  const isAdmin = !!(user && user.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
+  window._cloudAdminUser = isAdmin ? user : null;
+  if (typeof state !== 'undefined') {
+    state.isUserPreview = !isAdmin;
+    if (typeof applyRoleModeUI === 'function') applyRoleModeUI();
+    if (typeof updateNavActive === 'function') updateNavActive();
+    if (typeof render === 'function') render();
+  }
+});
+
+        
             state.isUserPreview = !user;
             if (typeof applyRoleModeUI === 'function') applyRoleModeUI();
             if (typeof updateNavActive === 'function') updateNavActive();
