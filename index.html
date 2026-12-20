@@ -596,6 +596,8 @@
     sendPasswordResetEmail
   } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import { initializeFirestore, getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+window.signInWithEmailAndPassword = signInWithEmailAndPassword;
+
 
     const CUSTOM_CLOUD_CFG_KEY = 'luzoswiry_custom_firebase_cfg_v1';
     window._cloudAuthReady = false;
@@ -1516,7 +1518,67 @@ try {
       showToast(`Witaj, ${name}! Twoje konto online zostało utworzone.`);
     }
 
-    async function handleAccountLogin(ev) {
+  async function handleAccountLogin(ev)
+
+async function handleAccountLogin(ev) {
+  // 1. Zatrzymujemy domyślne przeładowanie strony przez formularz HTML
+  ev.preventDefault();
+
+  // 2. Pobieramy wpisany e-mail (bez spacji, małymi literami) i hasło
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+
+  // 3. Prosta walidacja, czy pola nie są puste
+  if (!email || !password) {
+    return showToast('Wpisz adres e-mail i hasło.');
+  }
+
+  try {
+    // 4. Prawdziwe logowanie przez serwery Firebase Authentication
+    // (zastępuje stare ręczne sprawdzanie passwordHash)
+    await window.signInWithEmailAndPassword(window._cloudAuth, email, password);
+
+    // 5. Po udanym logowaniu szukamy danych profilu użytkownika (np. nazwy)
+    // najpierw lokalnie, a potem w bazie Firestore
+    const accounts = getLocalAccountsMap();
+    let user = accounts[email] || null;
+    if (!user && typeof window.cloudLoadUserAccount === 'function') {
+      user = await window.cloudLoadUserAccount(email);
+    }
+
+    // 6. Jeśli użytkownik loguje się np. na incognito i nie ma jeszcze profilu w bazie,
+    // tworzymy tymczasowy obiekt, żeby aplikacja się nie wykrzaczyła
+    if (!user) {
+      user = { email: email, name: email.split('@')[0] };
+    }
+
+    // 7. Zapisujemy sesję lokalnie i odświeżamy wygląd strony
+    accounts[email] = user;
+    saveLocalAccountsMap(accounts);
+    state.currentUser = user;
+    localStorage.setItem(SESSION_USER_KEY, email);
+    updateHeaderAccountUI();
+    closeAuthModal();
+    render();
+    showToast(`Zalogowano jako ${user.name}!`);
+
+  } catch (err) {
+    // 8. Jeśli Firebase odrzuci logowanie, wypisujemy błąd w konsoli i pokazujemy czytelny komunikat
+    console.error('Błąd logowania Firebase:', err);
+
+    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
+      showToast('Nieprawidłowy e-mail lub hasło.');
+    } else if (err.code === 'auth/user-not-found') {
+      showToast('Nie znaleziono konta dla tego adresu e-mail.');
+    } else if (err.code === 'auth/too-many-requests') {
+      showToast('Zbyt wiele nieudanych prób. Spróbuj ponownie za chwilę.');
+    } else {
+      showToast('Błąd logowania: ' + (err.message || err));
+    }
+  }
+
+
+{
       ev.preventDefault();
       const email = document.getElementById('login-email').value.trim().toLowerCase();
       const password = document.getElementById('login-password').value;
