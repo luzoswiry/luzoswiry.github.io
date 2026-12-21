@@ -5753,10 +5753,9 @@ async function handleAccountLogin(ev) {
         state.data.vocab.forEach(v => { if (!v.variant) v.variant = 'PT'; });
       }
 
-if (window._cloudInitPromise) {
-  try {
-    await window._cloudInitPromise;
-    if (typeof window.cloudLoadPortalDataOnce === 'function') {
+try {
+  if (typeof window.cloudLoadPortalDataOnce === 'function') {
+
 
 
                     const remote = await window.cloudLoadPortalDataOnce();
@@ -5770,8 +5769,10 @@ if (window._cloudInitPromise) {
               }
             }
           }
-        } catch (_) {}
-      }
+        } catch (err) {
+  console.error('Błąd ładowania danych z Supabase:', err);
+}
+
 
       const savedSessionEmail = localStorage.getItem(SESSION_USER_KEY);
       if (savedSessionEmail) {
