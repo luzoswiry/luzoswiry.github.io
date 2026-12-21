@@ -669,7 +669,7 @@
           window.applyRemotePortalData(payload.new.payload);
         }
       }
-    )loudLoadPortalDataOnce
+    )
     .subscribe();
 }
 
@@ -5753,12 +5753,13 @@ async function handleAccountLogin(ev) {
         state.data.vocab.forEach(v => { if (!v.variant) v.variant = 'PT'; });
       }
 
-      if (window._cloudInitPromise) {
-        try {
-          await window._cloudInitPromise;
-          if (typeof window.cloudLoadPortalDataOnce === 'function' && window._cloudAuthReady) {
- {
-            const remote = await window.cloudLoadPortalDataOnce();
+if (window._cloudInitPromise) {
+  try {
+    await window._cloudInitPromise;
+    if (typeof window.cloudLoadPortalDataOnce === 'function') {
+
+
+                    const remote = await window.cloudLoadPortalDataOnce();
             if (remote && typeof remote === 'object') {
               state.data = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...remote };
               if (remote.adminPasswordHash && !localStorage.getItem(ADMIN_HASH_KEY)) {
