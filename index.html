@@ -808,9 +808,6 @@
   window._cloudInitPromise = window.initCloudBackend();
 </script>
 
-
-</script>
-
   <script>
     // =========================================================================
     // FLAGI SVG POMOCNICZE (PL, PT, BR)
@@ -1194,7 +1191,7 @@
           localStorage.setItem('luzoswiry_backup', JSON.stringify(state.data));
         } catch (_) {}
       }
-      if (typeof window.cloudSavePortalData === 'function' && window._cloudAuthReady) {
+      if (typeof window.cloudSavePortalData === 'function') {
         const result = await window.cloudSavePortalData(state.data);
         if (result && !result.ok) {
           showToast(`⚠️ Zapisano lokalnie, ale nie w chmurze: ${result.error}`);
@@ -3839,7 +3836,7 @@ async function handleAccountLogin(ev) {
             </div>
             ${window._cloudAdminUser ? `
               <div class="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
-                ✅ Zalogowano jako: <span>${escapeHtml(window._cloudAdminUser.email || 'Admin')}</span> (UID: <code>${escapeHtml(window._cloudAdminUser.uid || '')}</code>)
+                ✅ Zalogowano jako: <span>${escapeHtml(window._cloudAdminUser.email || 'Admin')}</span> (UID: <code>${escapeHtml(window._cloudAdminUser.id || window._cloudAdminUser.uid || '')}</code>)
               </div>
             ` : ''}
           </section>
